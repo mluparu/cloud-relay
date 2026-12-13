@@ -76,7 +76,7 @@ var storage = builder.AddAzureStorage("storage")
 
 var blobs = storage.AddBlobs("blobs");
 
-builder.AddProject<Projects.CloudRelay_Server>("relay")
+builder.AddDotnetProject("relay", "../CloudRelay.Server/CloudRelay.Server.csproj")
     .WithReference(blobs)
     .WaitFor(blobs)
     .WithExternalHttpEndpoints()
