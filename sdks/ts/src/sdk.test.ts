@@ -591,4 +591,91 @@ describe('Layer 2 BlobClient & /api/config', () => {
       requireApiKey: true,
     });
   });
+
+  it('preserves globalThis receiver when calling fetch in BlobClient and fetchRelayConfig', async () => {
+    const originalFetch = globalThis.fetch;
+    const stored = new Map<string, Uint8Array>();
+
+    globalThis.fetch = async function (
+      this: unknown,
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ): Promise<Response> {
+      if (this !== globalThis) {
+        throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+      }
+
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/api/config')) {
+        return new Response(
+          JSON.stringify({
+            protocolVersion: 1,
+            maxPeersPerRoom: 10,
+            maxPeersPerRoomCeiling: 32,
+            maxFrameBytes: 65536,
+            maxBlobBytes: 10485760,
+            blobMaxAgeSeconds: 7200,
+            uploadGrantTtlSeconds: 300,
+            idleRoomTtlSeconds: 900,
+            requireApiKey: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      if (url.endsWith('/api/blobs/upload-grant')) {
+        return new Response(
+          JSON.stringify({
+            blobId: 'blob-receiver-test',
+            uploadUrl: '/api/blobs/blob-receiver-test?sig=u',
+            downloadUrl: '/api/blobs/blob-receiver-test?sig=d',
+            uploadMethod: 'PUT',
+            expiresAtMs: Date.now() + 7200_000,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      if (init?.method === 'PUT' && url.includes('/api/blobs/blob-receiver-test')) {
+        stored.set('blob-receiver-test', new Uint8Array(init.body as ArrayBuffer));
+        return new Response(null, { status: 201 });
+      }
+
+      if (init?.method === 'GET' && url.includes('/api/blobs/blob-receiver-test')) {
+        const bytes = stored.get('blob-receiver-test');
+        if (!bytes) return new Response(null, { status: 404 });
+        const copy = new Uint8Array(bytes.byteLength);
+        copy.set(bytes);
+        return new Response(copy.buffer, {
+          status: 200,
+          headers: { 'Content-Length': String(bytes.byteLength) },
+        });
+      }
+
+      return new Response(null, { status: 404 });
+    } as typeof fetch;
+
+    try {
+      const payload = randomBytes(512);
+
+      // 1) Default fetchImpl (uses globalThis.fetch)
+      const defaultClient = new BlobClient('https://relay.example.com');
+      const ref1 = await defaultClient.uploadEncrypted('room-receiver-1', payload);
+      expect(await defaultClient.downloadDecrypted(ref1)).toEqual(payload);
+
+      // 2) Explicitly passing globalThis.fetch
+      const explicitClient = new BlobClient('https://relay.example.com', {
+        fetchImpl: globalThis.fetch,
+      });
+      const ref2 = await explicitClient.uploadEncrypted('room-receiver-2', payload);
+      expect(await explicitClient.downloadDecrypted(ref2)).toEqual(payload);
+
+      // 3) fetchRelayConfig without explicit fetchImpl
+      const cfg = await fetchRelayConfig('https://relay.example.com');
+      expect(cfg).not.toBeNull();
+      expect(cfg?.protocolVersion).toBe(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });

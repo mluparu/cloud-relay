@@ -101,7 +101,11 @@ export class BlobClient {
     this.relayBaseUrl = relayBaseUrl;
     this.defaultApp = options?.app;
     this.defaultApiKey = options?.apiKey;
-    this.fetchFn = options?.fetchImpl ?? globalThis.fetch;
+    const customFetch = options?.fetchImpl;
+    this.fetchFn =
+      customFetch && customFetch !== globalThis.fetch
+        ? (input, init) => customFetch(input, init)
+        : (input, init) => globalThis.fetch(input, init);
     this.defaultMaxCiphertextBytes =
       options?.defaultMaxCiphertextBytes ?? DEFAULT_MAX_CIPHERTEXT_BYTES;
   }

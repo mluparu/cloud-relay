@@ -461,7 +461,11 @@ export async function fetchRelayConfig(
   relayBaseUrl: string,
   options?: { fetchImpl?: typeof fetch; signal?: AbortSignal },
 ): Promise<RelayServerConfig | null> {
-  const fetchFn = options?.fetchImpl ?? globalThis.fetch;
+  const customFetch = options?.fetchImpl;
+  const fetchFn: typeof fetch =
+    customFetch && customFetch !== globalThis.fetch
+      ? (input, init) => customFetch(input, init)
+      : (input, init) => globalThis.fetch(input, init);
   try {
     const res = await fetchFn(resolveRelayUrl('/api/config', relayBaseUrl), {
       method: 'GET',
