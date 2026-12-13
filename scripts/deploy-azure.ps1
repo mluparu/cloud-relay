@@ -68,9 +68,7 @@ function Invoke-ExternalCapture {
     $psi.UseShellExecute = $false
     $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
     $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
-    foreach ($arg in $Arguments) {
-        [void]$psi.ArgumentList.Add($arg)
-    }
+    Set-ProcessStartArguments -StartInfo $psi -Arguments $Arguments
 
     $proc = [System.Diagnostics.Process]::Start($psi)
     try {
@@ -109,7 +107,7 @@ function Test-AzdEnvironmentExists {
     }
 
     try {
-        $parsedEnvs = $res.StdOut | ConvertFrom-Json -AsHashtable
+        $parsedEnvs = ConvertFrom-JsonToOrdered -JsonText $res.StdOut
         $envs = if ($parsedEnvs -is [System.Collections.IDictionary]) { @($parsedEnvs) } else { @($parsedEnvs) }
         foreach ($envItem in $envs) {
             if (

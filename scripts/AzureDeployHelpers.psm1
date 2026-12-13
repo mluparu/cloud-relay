@@ -27,6 +27,116 @@ function New-DefaultAzureEnvironmentsConfig {
     }
 }
 
+function ConvertTo-OrderedValue {
+    param($InputObject)
+
+    if ($null -eq $InputObject) {
+        return $null
+    }
+
+    if ($InputObject -is [System.Collections.IDictionary]) {
+        $map = @{}
+        foreach ($key in $InputObject.Keys) {
+            $map[$key] = ConvertTo-OrderedValue -InputObject $InputObject[$key]
+        }
+        return $map
+    }
+
+    if ($InputObject -is [System.Management.Automation.PSCustomObject]) {
+        $map = @{}
+        foreach ($prop in $InputObject.PSObject.Properties) {
+            $map[$prop.Name] = ConvertTo-OrderedValue -InputObject $prop.Value
+        }
+        return $map
+    }
+
+    if ($InputObject -is [System.Collections.IList] -and -not ($InputObject -is [string])) {
+        $list = [System.Collections.Generic.List[object]]::new()
+        foreach ($item in $InputObject) {
+            $list.Add((ConvertTo-OrderedValue -InputObject $item))
+        }
+        return ,$list.ToArray()
+    }
+
+    return $InputObject
+}
+
+function ConvertFrom-JsonToOrdered {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$JsonText
+    )
+
+    if ([string]::IsNullOrWhiteSpace($JsonText)) {
+        return $null
+    }
+
+    $parsed = $JsonText | ConvertFrom-Json
+    return (ConvertTo-OrderedValue -InputObject $parsed)
+}
+
+function Format-WindowsProcessArgument {
+    param([string]$Arg)
+
+    if ($null -eq $Arg -or $Arg.Length -eq 0) {
+        return '""'
+    }
+
+    if ($Arg -notmatch '[\s"]') {
+        return $Arg
+    }
+
+    $sb = [System.Text.StringBuilder]::new()
+    [void]$sb.Append('"')
+    $backslashCount = 0
+    for ($i = 0; $i -lt $Arg.Length; $i++) {
+        $ch = $Arg[$i]
+        if ($ch -eq '\') {
+            $backslashCount++
+        }
+        elseif ($ch -eq '"') {
+            [void]$sb.Append('\', ($backslashCount * 2) + 1)
+            [void]$sb.Append('"')
+            $backslashCount = 0
+        }
+        else {
+            if ($backslashCount -gt 0) {
+                [void]$sb.Append('\', $backslashCount)
+                $backslashCount = 0
+            }
+            [void]$sb.Append($ch)
+        }
+    }
+    if ($backslashCount -gt 0) {
+        [void]$sb.Append('\', $backslashCount * 2)
+    }
+    [void]$sb.Append('"')
+    return $sb.ToString()
+}
+
+function Set-ProcessStartArguments {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [System.Diagnostics.ProcessStartInfo]$StartInfo,
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [string[]]$Arguments
+    )
+
+    if ($null -ne $StartInfo.PSObject.Properties["ArgumentList"]) {
+        foreach ($arg in $Arguments) {
+            [void]$StartInfo.ArgumentList.Add($arg)
+        }
+    }
+    else {
+        $formatted = foreach ($arg in $Arguments) { Format-WindowsProcessArgument -Arg $arg }
+        $StartInfo.Arguments = ($formatted -join " ")
+    }
+}
+
 function Invoke-GitCommand {
     [CmdletBinding()]
     param(
@@ -42,11 +152,8 @@ function Invoke-GitCommand {
     $psi.UseShellExecute = $false
     $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
     $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
-    [void]$psi.ArgumentList.Add("-C")
-    [void]$psi.ArgumentList.Add($RepoRoot)
-    foreach ($arg in $Arguments) {
-        [void]$psi.ArgumentList.Add($arg)
-    }
+    $gitArgs = @("-C", $RepoRoot) + $Arguments
+    Set-ProcessStartArguments -StartInfo $psi -Arguments $gitArgs
 
     $proc = [System.Diagnostics.Process]::Start($psi)
     try {
@@ -208,7 +315,7 @@ function Read-AzureEnvironmentsConfig {
         throw "Azure environments config file '$ConfigPath' is empty."
     }
 
-    $parsed = $raw | ConvertFrom-Json -AsHashtable
+    $parsed = ConvertFrom-JsonToOrdered -JsonText $raw
     if (-not ($parsed -is [System.Collections.IDictionary])) {
         throw "Azure environments config file '$ConfigPath' must contain a JSON object."
     }
@@ -490,7 +597,7 @@ function Find-RelayUrlFromContainerAppsJson {
         return $null
     }
 
-    $parsed = $JsonText | ConvertFrom-Json -AsHashtable
+    $parsed = ConvertFrom-JsonToOrdered -JsonText $JsonText
     if ($null -eq $parsed) {
         return $null
     }
@@ -692,6 +799,8 @@ Export-ModuleMember -Function @(
     "ConvertTo-NormalizedHttpsUrl",
     "Read-AzureEnvironmentsConfig",
     "Write-AzureEnvironmentsConfig",
+    "ConvertFrom-JsonToOrdered",
+    "Set-ProcessStartArguments",
     "Resolve-AzureDeployTarget",
     "ConvertFrom-AzdEnvValues",
     "Find-RelayUrlFromAzdEnvValues",

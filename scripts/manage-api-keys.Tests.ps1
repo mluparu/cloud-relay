@@ -91,8 +91,14 @@ Write-Host ""
 
 Run-Test "Auth and telemetry SHA-256 hashes match C# ApiKeyAuthService domain-separated spec" {
     $rawKey = "cr_live_known_test_key_0123456789"
-    $expectedAuth = ([Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes("cloud-relay-auth-v1:$rawKey")))).ToLowerInvariant()
-    $expectedTelHash = ([Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes("cloud-relay-telemetry-v1:$rawKey")))).ToLowerInvariant()
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $expectedAuth = ([System.BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("cloud-relay-auth-v1:$rawKey")))).Replace("-", "").ToLowerInvariant()
+        $expectedTelHash = ([System.BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("cloud-relay-telemetry-v1:$rawKey")))).Replace("-", "").ToLowerInvariant()
+    }
+    finally {
+        $sha.Dispose()
+    }
     $expectedTelId = "k_" + $expectedTelHash.Substring(0, 12)
 
     $unaliased = Get-CloudRelayApiKeyHashes -RawKey $rawKey

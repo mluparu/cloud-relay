@@ -33,8 +33,14 @@ function Get-Sha256HexLower {
     param([Parameter(Mandatory)][string]$Text)
 
     $bytes = [System.Text.Encoding]::UTF8.GetBytes($Text)
-    $hash = [System.Security.Cryptography.SHA256]::HashData($bytes)
-    return ([Convert]::ToHexString($hash)).ToLowerInvariant()
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $hash = $sha.ComputeHash($bytes)
+    }
+    finally {
+        $sha.Dispose()
+    }
+    return ([System.BitConverter]::ToString($hash)).Replace("-", "").ToLowerInvariant()
 }
 
 function Get-CloudRelayApiKeyHashes {
@@ -89,7 +95,14 @@ function New-CloudRelayApiKey {
         [string]$Prefix = "cr_live_"
     )
 
-    $randomBytes = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
+    $randomBytes = New-Object byte[] 32
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $rng.GetBytes($randomBytes)
+    }
+    finally {
+        $rng.Dispose()
+    }
     $b64url = [Convert]::ToBase64String($randomBytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
     $rawKey = "${Prefix}${b64url}"
     $hashes = Get-CloudRelayApiKeyHashes -RawKey $rawKey -Alias $Alias
