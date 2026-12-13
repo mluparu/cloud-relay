@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "description": "Verified HKDF-SHA256 + AES-256-GCM interoperability test vectors for Cloud Relay v1 clients (TypeScript, Kotlin/JVM, .NET).",
+  "vectors": [
+    {
+      "name": "hearthboard-v1",
+      "appDomain": "hearthboard-v1",
+      "secretHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "secretB64u": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "roomIdB64u": "SviBvQA0Yet6By5kvRf2uyqjH9dngx3t7S26xjbut-w",
+      "sessionKeyHex": "f00b5e8e3c13e9837c876a90accc030d05e53f85166b6af2a618786b3e821b89",
+      "ivHex": "aabbccddeeff001122334455",
+      "ivB64": "qrvM3e7/ABEiM0RV",
+      "plaintextUtf8": "{\"type\":\"hello\",\"handle\":\"Warm Finch\"}",
+      "ctB64": "r8Oi3H0h4GI01UA8VMPi1D/YmKZijkNjJ5EUQxjH/Y0/sC3BObjfCIVN0g7rr4I1RgmLUUff"
+    },
+    {
+      "name": "cloud-relay-v1-demo",
+      "appDomain": "cloud-relay-v1:demo",
+      "secretHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "secretB64u": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "roomIdB64u": "TO1Sjb8pFonRiqptouWBPgQI7PFp8PlkT9riLPmcdqc",
+      "sessionKeyHex": "3ff7d4951b517ff2c2ec86e559f9853f8dcac4b25883747b274a13adfffee461",
+      "ivHex": "aabbccddeeff001122334455",
+      "ivB64": "qrvM3e7/ABEiM0RV",
+      "plaintextUtf8": "{\"type\":\"hello\",\"handle\":\"Warm Finch\"}",
+      "ctB64": "nVneaI+lVJLpA9kQRroLsJtSIVsHqDa85+RTX5pNA64eeNC2C8G4YG1xBnMkIXb2IWlTGgID"
+    }
+  ]
+}

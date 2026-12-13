@@ -1,0 +1,4 @@
+jdk:
+  - openjdk17
+install:
+  - ./sdks/kotlin/gradlew -p sdks/kotlin publishToMavenLocal -x test "-Pgroup=$GROUP" "-PartifactId=$ARTIFACT" "-Pversion=$VERSION"

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "environments": {
+    "devtest": {
+      "azdEnvName": "cloud-relay-devtest",
+      "url": "",
+      "updatedAt": ""
+    },
+    "prod": {
+      "azdEnvName": "cloud-relay-prod",
+      "url": "",
+      "updatedAt": ""
+    }
+  }
+}

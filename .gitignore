@@ -1,0 +1,32 @@
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+TestResults/
+coverage/
+
+# Node / TypeScript
+node_modules/
+dist/
+*.tgz
+.env.local
+.env.*.local
+
+# Gradle / Kotlin / JVM
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+
+# Azure Developer CLI (environment secrets, local state & deployed URLs)
+.azure/
+azure-environments.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
