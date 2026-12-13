@@ -111,7 +111,7 @@ function New-TempGitRepo {
         }
     }
 
-    Set-Content -LiteralPath (Join-Path $dir "README.txt") -Value "initial" -Encoding utf8NoBOM
+    [System.IO.File]::WriteAllText((Join-Path $dir "README.txt"), "initial", [System.Text.UTF8Encoding]::new($false))
     $null = Invoke-GitCommand -RepoRoot $dir -Arguments @("add", "README.txt")
     $commitRes = Invoke-GitCommand -RepoRoot $dir -Arguments @("commit", "-m", "Initial commit")
     if ($commitRes.ExitCode -ne 0) {
@@ -143,7 +143,7 @@ Write-Host ""
 # --- 1. Committed azure-environments.example.json & .gitignore verification ---
 Run-Test "Committed azure-environments.example.json matches shared schema v1 and azure-environments.json is gitignored" {
     Assert-True (Test-Path -LiteralPath $committedExampleConfigPath) "azure-environments.example.json should exist"
-    $raw = Get-Content -LiteralPath $committedExampleConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable
+    $raw = ConvertFrom-JsonToOrdered -JsonText (Get-Content -LiteralPath $committedExampleConfigPath -Raw -Encoding UTF8)
     Assert-Equal 1 $raw["schemaVersion"] "schemaVersion"
     Assert-Equal "cloud-relay-devtest" $raw["environments"]["devtest"]["azdEnvName"] "devtest azdEnvName"
     Assert-Equal "cloud-relay-prod" $raw["environments"]["prod"]["azdEnvName"] "prod azdEnvName"
@@ -228,7 +228,7 @@ Run-Test "prod + dirty tracked file (unstaged) is blocked" {
     $repo = New-TempGitRepo -InitialBranch "prod"
     try {
         $null = Invoke-GitCommand -RepoRoot $repo -Arguments @("tag", "relay-v1.0.0")
-        Set-Content -LiteralPath (Join-Path $repo "README.txt") -Value "modified" -Encoding utf8NoBOM
+        [System.IO.File]::WriteAllText((Join-Path $repo "README.txt"), "modified", [System.Text.UTF8Encoding]::new($false))
 
         Assert-Throws -ExpectedPattern "not clean" -ScriptBlock {
             Resolve-AzureDeployTarget -RepoRoot $repo
@@ -241,7 +241,7 @@ Run-Test "prod + dirty tracked file (staged) is blocked" {
     $repo = New-TempGitRepo -InitialBranch "prod"
     try {
         $null = Invoke-GitCommand -RepoRoot $repo -Arguments @("tag", "relay-v1.0.0")
-        Set-Content -LiteralPath (Join-Path $repo "README.txt") -Value "staged modification" -Encoding utf8NoBOM
+        [System.IO.File]::WriteAllText((Join-Path $repo "README.txt"), "staged modification", [System.Text.UTF8Encoding]::new($false))
         $null = Invoke-GitCommand -RepoRoot $repo -Arguments @("add", "README.txt")
 
         Assert-Throws -ExpectedPattern "not clean" -ScriptBlock {
@@ -255,7 +255,7 @@ Run-Test "prod + untracked file is blocked" {
     $repo = New-TempGitRepo -InitialBranch "prod"
     try {
         $null = Invoke-GitCommand -RepoRoot $repo -Arguments @("tag", "relay-v1.0.0")
-        Set-Content -LiteralPath (Join-Path $repo "stray.tmp") -Value "untracked" -Encoding utf8NoBOM
+        [System.IO.File]::WriteAllText((Join-Path $repo "stray.tmp"), "untracked", [System.Text.UTF8Encoding]::new($false))
 
         Assert-Throws -ExpectedPattern "not clean" -ScriptBlock {
             Resolve-AzureDeployTarget -RepoRoot $repo
@@ -268,7 +268,7 @@ Run-Test "prod + clean + tag only on parent commit (not HEAD) is blocked" {
     $repo = New-TempGitRepo -InitialBranch "prod"
     try {
         $null = Invoke-GitCommand -RepoRoot $repo -Arguments @("tag", "-a", "relay-v1.0.0", "-m", "Older release")
-        Set-Content -LiteralPath (Join-Path $repo "README.txt") -Value "second commit" -Encoding utf8NoBOM
+        [System.IO.File]::WriteAllText((Join-Path $repo "README.txt"), "second commit", [System.Text.UTF8Encoding]::new($false))
         $null = Invoke-GitCommand -RepoRoot $repo -Arguments @("add", "README.txt")
         $c2 = Invoke-GitCommand -RepoRoot $repo -Arguments @("commit", "-m", "Commit after tag")
         Assert-Equal 0 $c2.ExitCode "second commit"
@@ -446,7 +446,7 @@ Run-Test "URL lifecycle: first save (no warning), same URL (no warning), changed
 Run-Test "deploy-azure.ps1 -DryRun succeeds on main and clean+tagged prod even when azure-environments.json is missing/gitignored" {
     $repo = New-TempGitRepo -InitialBranch "main"
     try {
-        Set-Content -LiteralPath (Join-Path $repo ".gitignore") -Value "azure-environments.json`n" -Encoding utf8NoBOM
+        [System.IO.File]::WriteAllText((Join-Path $repo ".gitignore"), "azure-environments.json`n", [System.Text.UTF8Encoding]::new($false))
         Copy-Item -LiteralPath $committedExampleConfigPath -Destination (Join-Path $repo "azure-environments.example.json") -Force
         $null = Invoke-GitCommand -RepoRoot $repo -Arguments @("add", ".gitignore", "azure-environments.example.json")
         $null = Invoke-GitCommand -RepoRoot $repo -Arguments @("commit", "-m", "Add example config and gitignore")
@@ -463,7 +463,7 @@ Run-Test "deploy-azure.ps1 -DryRun succeeds on main and clean+tagged prod even w
         $null = Invoke-GitCommand -RepoRoot $repo -Arguments @("tag", "-a", "relay-v1.0.0", "-m", "Prod release")
         & $deployScriptPath -DryRun -RepoRoot $repo -ConfigPath $cfgPath | Out-Null
 
-        Set-Content -LiteralPath (Join-Path $repo "dirty.txt") -Value "oops" -Encoding utf8NoBOM
+        [System.IO.File]::WriteAllText((Join-Path $repo "dirty.txt"), "oops", [System.Text.UTF8Encoding]::new($false))
         Assert-Throws -ExpectedPattern "not clean" -ScriptBlock {
             & $deployScriptPath -DryRun -RepoRoot $repo -ConfigPath $cfgPath
         }
